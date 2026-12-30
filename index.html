@@ -113,6 +113,8 @@ const live = () => items.filter(i => !i.archived);
 const groups = () => [...new Set(live().map(i => i.grp))];
 
 function push(o) {
+  if (!me) return askName();
+  o.by = me;
   o.ts = Date.now(); o.n = crypto.randomUUID();
   queue.push(o); store.set(K("queue"), queue);
   compute(); draw(); flush();
@@ -141,7 +143,7 @@ async function flush() {                      // one round at a time: send what 
     if (d.items || sent.length) { compute(); draw() }
   } catch { online = false }
   busy = false; sync();
-  if (fatal) return draw();
+  if (fatal) { me = me || " "; if (D.open) D.close(); return draw() }
   if (again || (online && queue.length)) { again = false; if (online) flush() }
 }
 function sync() {
@@ -171,7 +173,7 @@ function row(i) {
   if (r.className !== "row " + i.status) r.className = "row " + i.status;
   set(a, i.name);
   const time = i.status !== "pending" && i.status_at ? new Date(i.status_at).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" }) : "";
-  set(s, [i.model && "דגם " + i.model, time && LABEL[i.status] + " ב-" + time, time && i.status_by].filter(Boolean).join(" · "));
+  set(s, [i.model && "דגם " + i.model, time && LABEL[i.status] + (i.status_by ? " על ידי " + i.status_by : "") + " ב-" + time].filter(Boolean).join(" · "));
   set(nt, i.note);
   r.children[1].setAttribute("aria-pressed", i.status === "shot"); r.children[2].setAttribute("aria-pressed", i.status === "not_shot");
   r.children[1].setAttribute("aria-label", "צולם: " + i.name); r.children[2].setAttribute("aria-label", "לא צולם: " + i.name);
@@ -231,13 +233,25 @@ $("q").oninput = draw;
 $("q").onkeydown = e => { if (e.key === "Enter") e.target.blur() };
 
 const D = $("dlg");
-D.onclick = e => { if (e.target === D) D.close() };
+D.onclick = e => { if (e.target === D && me) D.close() };
+D.oncancel = e => { if (!me) e.preventDefault() };
+D.onclose = () => { if (!me) askName() };            // the Android back button closes a dialog, so it opens again
+const okName = v => v.trim().replace(/\s+/g, " ").length >= 2;
+function askName() {                                 // nobody gets in without a name
+  if (!key || fatal) return;
+  const [l, n] = field("השם שלי", "input", "", "שם פרטי ושם משפחה"); n.maxLength = 40; n.autocomplete = "name"; n.enterKeyHint = "go";
+  const err = el("p", "", "צריך לכתוב שם כדי להמשיך"); err.style.color = "var(--no)"; err.hidden = true;
+  const go = () => { if (!okName(n.value)) { err.hidden = false; return n.focus() } me = n.value.trim().replace(/\s+/g, " "); store.set("shoot.me", me); D.close(); toast(`שלום ${me}, אפשר להתחיל לסמן`) };
+  n.onkeydown = e => { if (e.key === "Enter") go() };
+  D.replaceChildren(el("h3", "", "מי מסמן?"), el("p", "", "השם יופיע ליד כל סימון, כדי שכולם יידעו מי סימן. כותבים פעם אחת בלבד."), l, n, err, btn("כניסה", "main", go));
+  if (!D.open) D.showModal(); n.focus();
+}
 function field(label, tag, val, ph) { const l = el("label", "", label), f = el(tag); f.id = "f" + Math.random().toString(36).slice(2); l.htmlFor = f.id; f.value = val || ""; if (ph) f.placeholder = ph; f.maxLength = tag === "textarea" ? 500 : 120; if (tag === "textarea") f.rows = 2; return [l, f] }
 function btn(text, cls, f) { const b = el("button", "btn " + cls, text); b.type = "button"; b.onclick = f; return b }
 function groupField(val) { const [l, s] = field("קבוצה", "select"); for (const g of new Set([...groups(), "נוספו על הסט"])) { const o = el("option", "", g); o.value = g; s.append(o) } s.value = val; return [l, s] }
 function openItem(i, focus) {
   const [nl, note] = field("הערה", "textarea", i.note, "למשל: חסרה מידה, לצלם שוב"), [ml, name] = field("שם הפריט", "input", i.name), [gl, g] = groupField(i.grp);
-  D.replaceChildren(el("h3", "", i.name), el("p", "", `מצב: ${LABEL[i.status]}${i.model ? " · דגם " + i.model : ""}`), nl, note, ml, name, gl, g,
+  D.replaceChildren(el("h3", "", i.name), el("p", "", `מצב: ${LABEL[i.status]}${i.status !== "pending" && i.status_by ? " על ידי " + i.status_by : ""}${i.model ? " · דגם " + i.model : ""}`), nl, note, ml, name, gl, g,
     btn("שמירה", "main", () => {
       const o = { t: "edit", id: i.id };
       if (note.value.trim() !== i.note) o.note = note.value.trim();
@@ -266,8 +280,8 @@ function summary() {
   return `${base.title}\nצולמו ${all.filter(i => i.status === "shot").length} מתוך ${all.length}\n` + part("not_shot", "לא צולם") + part("pending", "נשאר לצלם");
 }
 $("menu").onclick = () => {
-  const [l, n] = field("השם שלי, יופיע ליד הסימונים (לא חובה)", "input", me); n.maxLength = 40;
-  n.oninput = () => { me = n.value.trim(); store.set("shoot.me", me) };
+  const [l, n] = field("השם שלי, מופיע ליד הסימונים", "input", me); n.maxLength = 40;
+  n.onchange = () => { if (okName(n.value)) { me = n.value.trim().replace(/\s+/g, " "); store.set("shoot.me", me) } else n.value = me };
   const gone = items.filter(i => i.archived);
   D.replaceChildren(el("h3", "", "תפריט"), btn("הוספת פריט", "main", openAdd),
     btn("העתקת סיכום לוואטסאפ", "", () => { D.close(); copy(summary(), "הסיכום הועתק") }),
@@ -280,7 +294,7 @@ $("menu").onclick = () => {
 addEventListener("hashchange", () => location.reload());
 if (key && !location.hash) history.replaceState(null, "", "#" + key);
 if (base) { compute(); pick() }
-draw(); flush();
+draw(); if (!me) askName(); flush();
 setInterval(() => { if (!document.hidden || queue.length) flush() }, 3000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) flush() });
 addEventListener("online", flush);
