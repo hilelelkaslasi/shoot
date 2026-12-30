@@ -10,7 +10,7 @@
 <meta property="og:title" content="יום צילום אשכר">
 <meta property="og:description" content="מה צולם ומה נשאר, בזמן אמת">
 <style>
-:root{color-scheme:light;--ink:#33251f;--brown:#56423D;--mute:#7a635c;--line:#e6d8d3;--bg:#f7f0ed;--card:#fff;--yes:#1f7a4d;--no:#b4402c}
+:root{color-scheme:light;--ink:#33251f;--brown:#56423D;--mute:#7a635c;--line:#e6d8d3;--bg:#f7f0ed;--card:#fff;--yes:#1f7a4d;--no:#b4402c;--later:#8f5600}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding-bottom:calc(110px + env(safe-area-inset-bottom));-webkit-text-size-adjust:100%}
 button,input,textarea,select{font:inherit;color:inherit}
@@ -24,7 +24,7 @@ h1{font-size:19px;margin:0;flex:1}
 #sync{font-size:13px;color:#EEDFDB}#sync.bad{background:#ffd9a8;color:#4a2b00;border-radius:12px;padding:3px 9px;font-weight:600}
 #menu{width:44px;height:44px;font-size:24px;line-height:1}
 .bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:#7a635c;margin:2px 0 10px}
-.bar i{display:block;transition:width .25s}.bar .y{background:#7fd3a5}.bar .n{background:#f0a391}
+.bar i{display:block;transition:width .25s}.bar .y{background:#7fd3a5}.bar .n{background:#f3c56b}
 .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .tabs button{min-height:48px;border-radius:10px;background:#6b554f;color:#fff;font-size:14px;line-height:1.15;padding:4px}
 .tabs b{display:block;font-size:18px}
@@ -40,7 +40,7 @@ main{padding:0 12px}
 h2{font-size:17px;margin:18px 2px 8px;display:flex;justify-content:space-between}
 h2 span{font-weight:400;font-size:15px;color:var(--mute)}
 .row{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:7px;padding-inline-start:12px;margin-bottom:7px}
-.row.shot{background:#e2f2e8;border-color:#b5dcc5}.row.not_shot{background:#fbe6e0;border-color:#efc0b4}
+.row.shot{background:#e2f2e8;border-color:#b5dcc5}.row.not_shot{background:#fdf0d5;border-color:#ecd09a}
 .info{flex:1;text-align:start;min-height:54px;padding:0;display:flex;flex-direction:column;justify-content:center;overflow-wrap:break-word}
 .info strong{font-size:16px;font-weight:600}
 .info small{font-size:13px;color:var(--mute)}
@@ -48,9 +48,9 @@ h2 span{font-weight:400;font-size:15px;color:var(--mute)}
 .mk{flex:none;width:66px;height:54px;border-radius:11px;font-size:14px;font-weight:600;line-height:1.1;background:#fff;border:2px solid}
 .mk::before{display:block;font-size:19px;line-height:1.05}
 .mk.y{color:var(--yes);border-color:#a9cfb9}.mk.y::before{content:"✓"}
-.mk.n{color:var(--no);border-color:#e5bcb2}.mk.n::before{content:"✕"}
+.mk.n{color:var(--later);border-color:#e3c890}.mk.n::before{content:"❚❚";font-size:13px;line-height:20px;letter-spacing:1px}
 .shot .mk.y{background:var(--yes);color:#fff;border-color:var(--yes)}
-.not_shot .mk.n{background:var(--no);color:#fff;border-color:var(--no)}
+.not_shot .mk.n{background:var(--later);color:#fff;border-color:var(--later)}
 .mk:active{transform:scale(.95)}
 .empty{text-align:center;color:var(--mute);padding:50px 20px;font-size:17px}
 #toast{position:fixed;z-index:20;inset-inline:12px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:560px;margin:auto;background:#33251f;color:#fff;border-radius:14px;padding:8px 14px;display:flex;align-items:center;gap:8px;min-height:60px;box-shadow:0 6px 24px #0005}
@@ -71,7 +71,7 @@ dialog input,dialog textarea,dialog select{width:100%;min-height:48px;border:1px
   <div class="top"><h1 id="title">יום צילום אשכר</h1><span id="sync" role="status">טוען</span><button id="menu" aria-label="תפריט">☰</button></div>
   <div class="bar" aria-hidden="true"><i class="y" id="by"></i><i class="n" id="bn"></i></div>
   <div class="tabs" id="tabs">
-    <button data-f="all">הכול<b></b></button><button data-f="not_shot">לא צולם<b></b></button><button data-f="shot">צולם<b></b></button><button data-f="pending">טרם סומן<b></b></button>
+    <button data-f="all">הכול<b></b></button><button data-f="pending">לא צולם<b></b></button><button data-f="not_shot">נדחה<b></b></button><button data-f="shot">צולם<b></b></button>
   </div>
 </div></header>
 <div class="wrap">
@@ -88,7 +88,8 @@ const API = "https://bmvdinsseteaoagyrzhu.supabase.co/rest/v1/rpc/";
 const PUB = "sb_publishable_zY9627DenTJLQif5SuOi1A_jh-whrnA";
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
-const LABEL = { shot: "צולם", not_shot: "לא צולם", pending: "ממתין" };
+// pending = not photographed yet, the default. not_shot = postponed, to photograph only if there is time.
+const LABEL = { shot: "צולם", not_shot: "נדחה", pending: "לא צולם" };
 
 let key = decodeURIComponent(location.hash.slice(1)) || store.get("shoot.key", "");
 if (key) store.set("shoot.key", key);
@@ -158,8 +159,7 @@ function match(i) {
   const q = $("q").value.trim().toLowerCase();
   return (!group || i.grp === group) && (!q || q.split(/\s+/).every(w => `${i.name} ${i.model} ${i.grp} ${i.note}`.toLowerCase().includes(w)));
 }
-// "not shot" shows everything that is still not photographed: marked with X, and not marked at all
-const inTab = i => filter === "all" || (filter === "not_shot" ? i.status !== "shot" : i.status === filter);
+const inTab = i => filter === "all" || i.status === filter;
 function pick() { shown = new Set(live().filter(inTab).map(i => i.id)) }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
 function row(i) {
@@ -167,7 +167,7 @@ function row(i) {
   if (!r) {
     r = el("div"); r.dataset.id = i.id;
     const b = el("button", "info"); b.dataset.act = "open"; b.append(el("strong"), el("small"), el("small", "note"));
-    const y = el("button", "mk y", "צולם"), n = el("button", "mk n", "לא צולם"); y.dataset.act = "shot"; n.dataset.act = "not_shot";
+    const y = el("button", "mk y", "צולם"), n = el("button", "mk n", "נדחה"); y.dataset.act = "shot"; n.dataset.act = "not_shot";
     r.append(b, y, n); rows.set(i.id, r);
   }
   const set = (e, t) => { if (e.textContent !== t) e.textContent = t; e.hidden = !t };
@@ -178,7 +178,7 @@ function row(i) {
   set(s, [i.model && "דגם " + i.model, time && LABEL[i.status] + (i.status_by ? " על ידי " + i.status_by : "") + " ב-" + time].filter(Boolean).join(" · "));
   set(nt, i.note);
   r.children[1].setAttribute("aria-pressed", i.status === "shot"); r.children[2].setAttribute("aria-pressed", i.status === "not_shot");
-  r.children[1].setAttribute("aria-label", "צולם: " + i.name); r.children[2].setAttribute("aria-label", "לא צולם: " + i.name);
+  r.children[1].setAttribute("aria-label", "צולם: " + i.name); r.children[2].setAttribute("aria-label", "נדחה: " + i.name);
   return r;
 }
 function place(parent, want) {                // touch the page only where the order really changed
@@ -194,7 +194,7 @@ function draw() {
   for (const i of all) { c[i.status]++; if (inTab(i)) shown.add(i.id) }
   $("title").textContent = base.title;
   $("by").style.width = c.shot / (c.all || 1) * 100 + "%"; $("bn").style.width = c.not_shot / (c.all || 1) * 100 + "%";
-  for (const b of $("tabs").children) { b.setAttribute("aria-pressed", b.dataset.f === filter); b.querySelector("b").textContent = b.dataset.f === "not_shot" ? c.pending + c.not_shot : c[b.dataset.f] }
+  for (const b of $("tabs").children) { b.setAttribute("aria-pressed", b.dataset.f === filter); b.querySelector("b").textContent = c[b.dataset.f] }
   const gs = groups(); if (group && !gs.includes(group)) group = "";
   place($("chips"), ["", ...gs].map(g => {
     let b = chips.get(g); if (!b) { b = el("button", "", g || "כל הקבוצות"); b.dataset.g = g; chips.set(g, b) }
@@ -208,7 +208,7 @@ function draw() {
     const t = `${mine.filter(i => i.status === "shot").length} מתוך ${mine.length} צולמו`; if (h.lastChild.textContent !== t) h.lastChild.textContent = t;
     out.push(h, ...vis.map(row));
   }
-  if (!out.length) out.push(el("div", "empty", $("q").value ? "לא נמצא פריט כזה. אפשר להוסיף אותו מהתפריט." : filter === "not_shot" ? "הכול כאן צולם." : filter === "pending" ? "הכול כאן כבר סומן." : "אין כאן פריטים כרגע."));
+  if (!out.length) out.push(el("div", "empty", $("q").value ? "לא נמצא פריט כזה. אפשר להוסיף אותו מהתפריט." : filter === "pending" ? "לא נשאר מה לצלם כאן." : filter === "not_shot" ? "אין פריטים שנדחו." : "אין כאן פריטים כרגע."));
   place(L, out);
 }
 
@@ -261,7 +261,7 @@ function openItem(i, focus) {
       if (g.value !== i.grp) o.grp = g.value;
       D.close(); if (Object.keys(o).length > 2) { push(o); toast("נשמר") }
     }));
-  if (i.status !== "pending") D.append(btn("החזרה לממתין", "", () => { D.close(); mark(i.id, "pending") }));
+  if (i.status !== "pending") D.append(btn("החזרה ללא צולם", "", () => { D.close(); mark(i.id, "pending") }));
   D.append(btn("סגירה", "", () => D.close()), btn("הסרה מהרשימה", "del", () => { D.close(); push({ t: "edit", id: i.id, archived: true }); toast(`${i.name} הוסר`, ["ביטול", () => push({ t: "edit", id: i.id, archived: false })]) }));
   D.showModal(); D.scrollTop = 0; if (focus) note.focus(); else document.activeElement?.blur();
 }
@@ -279,7 +279,7 @@ async function copy(text, ok) {
 }
 function summary() {
   const all = live(), part = (s, h) => { const x = all.filter(i => i.status === s); return x.length ? `\n${h} (${x.length}):\n` + x.map(i => `- ${i.name}${i.note ? " (" + i.note + ")" : ""}`).join("\n") + "\n" : "" };
-  return `${base.title}\nצולמו ${all.filter(i => i.status === "shot").length} מתוך ${all.length}\n` + part("not_shot", "לא צולם") + part("pending", "נשאר לצלם");
+  return `${base.title}\nצולמו ${all.filter(i => i.status === "shot").length} מתוך ${all.length}\n` + part("pending", "לא צולם") + part("not_shot", "נדחה, רק אם יש זמן");
 }
 $("menu").onclick = () => {
   const [l, n] = field("השם שלי, מופיע ליד הסימונים", "input", me); n.maxLength = 40;
