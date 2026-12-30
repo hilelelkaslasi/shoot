@@ -71,7 +71,7 @@ dialog input,dialog textarea,dialog select{width:100%;min-height:48px;border:1px
   <div class="top"><h1 id="title">יום צילום אשכר</h1><span id="sync" role="status">טוען</span><button id="menu" aria-label="תפריט">☰</button></div>
   <div class="bar" aria-hidden="true"><i class="y" id="by"></i><i class="n" id="bn"></i></div>
   <div class="tabs" id="tabs">
-    <button data-f="all">הכול<b></b></button><button data-f="pending">נשאר<b></b></button><button data-f="shot">צולם<b></b></button><button data-f="not_shot">לא צולם<b></b></button>
+    <button data-f="all">הכול<b></b></button><button data-f="not_shot">לא צולם<b></b></button><button data-f="shot">צולם<b></b></button><button data-f="pending">טרם סומן<b></b></button>
   </div>
 </div></header>
 <div class="wrap">
@@ -158,7 +158,9 @@ function match(i) {
   const q = $("q").value.trim().toLowerCase();
   return (!group || i.grp === group) && (!q || q.split(/\s+/).every(w => `${i.name} ${i.model} ${i.grp} ${i.note}`.toLowerCase().includes(w)));
 }
-function pick() { shown = new Set(live().filter(i => filter === "all" || i.status === filter).map(i => i.id)) }
+// "not shot" shows everything that is still not photographed: marked with X, and not marked at all
+const inTab = i => filter === "all" || (filter === "not_shot" ? i.status !== "shot" : i.status === filter);
+function pick() { shown = new Set(live().filter(inTab).map(i => i.id)) }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
 function row(i) {
   let r = rows.get(i.id);
@@ -189,10 +191,10 @@ function draw() {
   if (!key || fatal) { L.replaceChildren(el("div", "empty", "הקישור לא מלא. צריך לפתוח את הקישור המקורי שנשלח בקבוצה.")); return }
   if (!base) return;
   const all = live(), c = { all: all.length, pending: 0, shot: 0, not_shot: 0 };
-  for (const i of all) { c[i.status]++; if (filter === "all" || i.status === filter) shown.add(i.id) }
+  for (const i of all) { c[i.status]++; if (inTab(i)) shown.add(i.id) }
   $("title").textContent = base.title;
   $("by").style.width = c.shot / (c.all || 1) * 100 + "%"; $("bn").style.width = c.not_shot / (c.all || 1) * 100 + "%";
-  for (const b of $("tabs").children) { b.setAttribute("aria-pressed", b.dataset.f === filter); b.querySelector("b").textContent = c[b.dataset.f] }
+  for (const b of $("tabs").children) { b.setAttribute("aria-pressed", b.dataset.f === filter); b.querySelector("b").textContent = b.dataset.f === "not_shot" ? c.pending + c.not_shot : c[b.dataset.f] }
   const gs = groups(); if (group && !gs.includes(group)) group = "";
   place($("chips"), ["", ...gs].map(g => {
     let b = chips.get(g); if (!b) { b = el("button", "", g || "כל הקבוצות"); b.dataset.g = g; chips.set(g, b) }
@@ -206,7 +208,7 @@ function draw() {
     const t = `${mine.filter(i => i.status === "shot").length} מתוך ${mine.length} צולמו`; if (h.lastChild.textContent !== t) h.lastChild.textContent = t;
     out.push(h, ...vis.map(row));
   }
-  if (!out.length) out.push(el("div", "empty", $("q").value ? "לא נמצא פריט כזה. אפשר להוסיף אותו מהתפריט." : filter === "pending" ? "לא נשאר מה לצלם כאן." : "אין כאן פריטים כרגע."));
+  if (!out.length) out.push(el("div", "empty", $("q").value ? "לא נמצא פריט כזה. אפשר להוסיף אותו מהתפריט." : filter === "not_shot" ? "הכול כאן צולם." : filter === "pending" ? "הכול כאן כבר סומן." : "אין כאן פריטים כרגע."));
   place(L, out);
 }
 
